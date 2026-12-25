@@ -1,0 +1,102 @@
+﻿install exit=0
+dir exists=True
+file C:\Program Files\Muse SVP\deps 1
+file C:\Program Files\Muse SVP\plugins64 1
+file C:\Program Files\Muse SVP\MuseSVP.exe 748263
+file C:\Program Files\Muse SVP\README.txt 641
+file C:\Program Files\Muse SVP\Uninstall.exe 101608
+file C:\Program Files\Muse SVP\deps\AviSynthPlus.exe 9396352
+file C:\Program Files\Muse SVP\deps\ffdshow64_install.exe 5028439
+file C:\Program Files\Muse SVP\plugins64\mvtools2.dll 4147200
+subsystem major=2 minor=352
+benchmark exit=0
+selftest exit=
+benchmark.txt: motion=1137 rendering=619 quick=379 preset=15 threads=4
+
+generated.avs:
+# Muse SVP generated script - CPU gpu=0, preset 15, target 60, slider -10
+SetMemoryMax(1024)
+threads=4
+LoadPlugin("C:\Program Files\Muse SVP\plugins64\mvtools2.dll")
+SetFilterMTMode("DEFAULT_MT_MODE",2)
+ffdshow_source()
+ConvertToYV12()
+super=MSuper(pel=1,levels=0,sharp=2,rfilter=2)
+bv=MAnalyse(super,isb=true,blksize=32,overlap=8,search=3,searchparam=2,plevel=1,lambda=1000,lsad=1200,pnew=50,global=true)
+fv=MAnalyse(super,isb=false,blksize=32,overlap=8,search=3,searchparam=2,plevel=1,lambda=1000,lsad=1200,pnew=50,global=true)
+MFlowFps(super,bv,fv,num=60,den=1,mask=2,ml=100,thscd1=400,thscd2=130,blend=true)
+Prefetch(threads)
+registry ffdshow64_raw root:
+
+
+raw_rawv     : 1
+isRemote     : 1
+threads      : 4
+activePreset : default
+PSPath       : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\GNU\ffdshow64_raw
+PSParentPath : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\GNU
+PSChildName  : ffdshow64_raw
+PSDrive      : HKCU
+PSProvider   : Microsoft.PowerShell.Core\Registry
+
+
+
+
+registry preset default:
+
+
+isAvisynth              : 1
+showAvisynth            : 1
+avisynthFfdshowSource   : 1
+avisynthInYV12          : 1
+avisynthInYUY2          : 1
+avisynthInRGB24         : 1
+avisynthInRGB32         : 1
+avisynthEnableBuffering : 1
+avisynthBufferAhead     : 10
+avisynthBufferBack      : 10
+avisynthScriptMULTI_SZ  : {# Muse SVP generated script - CPU gpu=0, preset 15, target 60, slider -10, 
+                          SetMemoryMax(1024), threads=4, LoadPlugin("C:\Program Files\Muse 
+                          SVP\plugins64\mvtools2.dll")...}
+PSPath                  : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\GNU\ffdshow64_raw\default
+PSParentPath            : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\GNU\ffdshow64_raw
+PSChildName             : default
+PSDrive                 : HKCU
+PSProvider              : Microsoft.PowerShell.Core\Registry
+
+
+
+
+scriptMULTI_SZ=# Muse SVP generated script - CPU gpu=0, preset 15, target 60, slider -10 | SetMemoryMax(1024) | threads=4 | LoadPlugin("C:\Program Files\Muse SVP\plugins64\mvtools2.dll") | SetFilterMTMode("DEFAULT_MT_MODE",2) | ffdshow_source() | ConvertToYV12() | super=MSuper(pel=1,levels=0,sharp=2,rfilter=2) | bv=MAnalyse(super,isb=true,blksize=32,overlap=8,search=3,searchparam=2,plevel=1,lambda=1000,lsad=1200,pnew=50,global=true) | fv=MAnalyse(super,isb=false,blksize=32,overlap=8,search=3,searchparam=2,plevel=1,lambda=1000,lsad=1200,pnew=50,global=true) | MFlowFps(super,bv,fv,num=60,den=1,mask=2,ml=100,thscd1=400,thscd2=130,blend=true) | Prefetch(threads)
+registry MPC Filters x64:
+HKEY_CURRENT_USER\Software\MPC-HC\MPC-HC\Filters\x64\0000
+
+
+SourceType   : 0
+Enabled      : 1
+Name         : ffdshow raw video filter
+CLSID        : {0B390488-D80F-4A68-8408-48DC199F0E97}
+DisplayName  : @device:sw:{083863F1-70DE-11D0-BD40-00A0C911CE86}\{0B390488-D80F-4A68-8408-48DC199F0E97}
+LoadType     : 0
+Merit        : 8388608
+PSPath       : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\MPC-HC\MPC-HC\Filters\x64\0000
+PSParentPath : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\MPC-HC\MPC-HC\Filters\x64
+PSChildName  : 0000
+PSProvider   : Microsoft.PowerShell.Core\Registry
+
+
+
+
+INI MPC:
+[Settings]
+[Filters\x64\0000]
+SourceType=0
+Enabled=1
+Name=ffdshow raw video filter
+CLSID={0B390488-D80F-4A68-8408-48DC199F0E97}
+DisplayName=@device:sw:{083863F1-70DE-11D0-BD40-00A0C911CE86}\{0B390488-D80F-4A68-8408-48DC199F0E97}
+LoadType=0
+Merit=8388608
+
+tray process running=True ramMB=15
+after exit running=False
