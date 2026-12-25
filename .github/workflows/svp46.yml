@@ -1,0 +1,70 @@
+name: svp46-ori
+on:
+  push:
+    paths: ['.github/workflows/svp46.yml']
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and install SVP 4.6.296
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Continue'
+          New-Item -ItemType Directory -Force results/svp46 | Out-Null
+          $log='results/svp46/log.txt'
+          "OS: $([Environment]::OSVersion) CPU: $env:PROCESSOR_IDENTIFIER cores=$env:NUMBER_OF_PROCESSORS" | Tee-Object $log
+          curl.exe -L -o svp.exe https://www.svp-team.com/files/svp4-pro.4.6.296-1.exe
+          Get-Item svp.exe | Format-List Name,Length | Out-String | Tee-Object $log -Append
+          Get-FileHash svp.exe -Algorithm MD5 | Out-String | Tee-Object $log -Append
+          Get-FileHash svp.exe -Algorithm SHA256 | Out-String | Tee-Object $log -Append
+          "=== silent install attempt ===" | Tee-Object $log -Append
+          $p=Start-Process .\svp.exe -ArgumentList '--accept-licenses','--default-answer','--confirm-command','install' -Wait -PassThru
+          "installer exit=$($p.ExitCode)" | Tee-Object $log -Append
+          Start-Sleep 10
+      - name: Collect folders registry config
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Continue'
+          $log='results/svp46/log.txt'
+          foreach($d in @('C:\Program Files (x86)\SVP 4','C:\Program Files\SVP 4',"$env:APPDATA\SVP4","$env:ProgramData\SVP4")){
+            "=== DIR $d exists=$(Test-Path $d) ===" | Tee-Object $log -Append
+            if(Test-Path $d){ Get-ChildItem $d -Recurse -File | ForEach-Object { "$($_.FullName) $($_.Length)" } | Tee-Object $log -Append }
+          }
+          foreach($k in @('HKCU:\Software\GNU','HKCU:\Software\AviSynthFilter','HKCU:\Software\LAV','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')){
+            "=== REG $k ===" | Tee-Object $log -Append
+            Get-ChildItem $k -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.Name; Get-ItemProperty $_.PsPath -ErrorAction SilentlyContinue | Format-List * | Out-String } | Tee-Object $log -Append
+          }
+          "=== CONFIG CONTENT ===" | Tee-Object $log -Append
+          Get-ChildItem "$env:APPDATA\SVP4" -Recurse -File -Include *.cfg,*.log,*.txt -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue } | Tee-Object $log -Append
+      - name: Run Manager screenshot
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Continue'
+          $log='results/svp46/log.txt'
+          $mgr='C:\Program Files (x86)\SVP 4\SVPManager.exe'
+          "manager exists=$(Test-Path $mgr)" | Tee-Object $log -Append
+          if(Test-Path $mgr){
+            Start-Process $mgr
+            Start-Sleep 25
+            Get-Process SVPManager -ErrorAction SilentlyContinue | Format-List Id,ProcessName,MainWindowTitle,WorkingSet64 | Out-String | Tee-Object $log -Append
+            Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+            $b=[System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height
+            $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size)
+            $bmp.Save('results/svp46/manager.png')
+            "screenshot saved" | Tee-Object $log -Append
+            Get-ChildItem "$env:APPDATA\SVP4" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "AFTER $($_.FullName) $($_.Length)" } | Tee-Object $log -Append
+            Get-ChildItem "$env:APPDATA\SVP4" -Recurse -File -Include *.cfg,*.log -ErrorAction SilentlyContinue | ForEach-Object { "---AFTER $($_.FullName)"; Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue } | Tee-Object $log -Append
+          }
+      - name: Commit results
+        shell: pwsh
+        run: |
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add results/svp46
+          git commit -m "svp46 ori test results" || echo nochange
+          git push
