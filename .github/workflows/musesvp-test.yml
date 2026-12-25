@@ -18,8 +18,8 @@ jobs:
           $exe="$dir\MuseSVP.exe"
           $bytes=[IO.File]::ReadAllBytes($exe); $pe=[BitConverter]::ToInt32($bytes,0x3c)
           $log+="subsystem major=$([BitConverter]::ToUInt16($bytes,$pe+24+68)) minor=$([BitConverter]::ToUInt16($bytes,$pe+24+70))"
-          & $exe --benchmark; $log+="benchmark exit=$LASTEXITCODE"
-          & $exe --selftest; $log+="selftest exit=$LASTEXITCODE"
+          $bp=Start-Process $exe -ArgumentList '--benchmark' -Wait -PassThru; $log+="benchmark exit=$($bp.ExitCode)"
+          $sp=Start-Process $exe -ArgumentList '--selftest' -Wait -PassThru; $log+="selftest exit=$($sp.ExitCode)"
           $log+="benchmark.txt: $(Get-Content "$env:APPDATA\MuseSVP\logs\benchmark.txt" -Raw)"
           $log+="generated.avs:"; $log+=Get-Content "$env:APPDATA\MuseSVP\script\generated.avs"
           $log+="registry ffdshow64_raw:"; $log+=(Get-ItemProperty 'HKCU:\Software\GNU\ffdshow64_raw' | Out-String)
@@ -31,7 +31,7 @@ jobs:
           $bmp=New-Object Drawing.Bitmap 1400,900; $g=[Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen(0,0,0,0,$bmp.Size); New-Item -ItemType Directory -Force results|Out-Null
           $bmp.Save("$PWD\results\panel.png")
-          & $exe --exit; Start-Sleep 2
+          Start-Process $exe -ArgumentList '--exit' -Wait; Start-Sleep 2
           $log+="after exit running=$([bool](Get-Process MuseSVP -ErrorAction SilentlyContinue))"
           $log | Out-File results\log.txt -Encoding utf8
           Get-Content results\log.txt
