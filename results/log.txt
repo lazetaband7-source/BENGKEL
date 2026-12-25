@@ -1,0 +1,46 @@
+﻿install exit=0
+dir exists=True
+file C:\Program Files\Muse SVP\deps 1
+file C:\Program Files\Muse SVP\plugins64 1
+file C:\Program Files\Muse SVP\MuseSVP.exe 893447
+file C:\Program Files\Muse SVP\README.txt 641
+file C:\Program Files\Muse SVP\Uninstall.exe 101608
+file C:\Program Files\Muse SVP\deps\AviSynthPlus.exe 9396352
+file C:\Program Files\Muse SVP\deps\ffdshow64_install.exe 5028439
+file C:\Program Files\Muse SVP\plugins64\mvtools2.dll 4147200
+subsystem major=2 minor=352
+benchmark exit=0
+selftest exit=0
+benchmark.txt: motion=12975 rendering=69415 quick=4325 preset=1 threads=4
+
+generated.avs:
+# Muse SVP generated script - CPU gpu=0, preset 1, target 60, slider -10
+SetMemoryMax(1024)
+threads=4
+LoadPlugin("C:\Program Files\Muse SVP\plugins64\mvtools2.dll")
+SetFilterMTMode("DEFAULT_MT_MODE",2)
+ffdshow_source()
+ConvertToYV12()
+super=MSuper(pel=2,levels=0,sharp=2,rfilter=2)
+bv=MAnalyse(super,isb=true,blksize=8,overlap=2,search=3,searchparam=2,plevel=1,lambda=1000,lsad=1200,pnew=50,global=true)
+fv=MAnalyse(super,isb=false,blksize=8,overlap=2,search=3,searchparam=2,plevel=1,lambda=1000,lsad=1200,pnew=50,global=true)
+MFlowFps(super,bv,fv,num=60,den=1,mask=2,ml=100,thscd1=400,thscd2=130,blend=true)
+Prefetch(threads)
+registry ffdshow64_raw:
+
+
+isAvisynth          : 1
+avisynthScript      : {# Muse SVP generated script - CPU gpu=0, preset 1, target 60, slider -10, SetMemoryMax(1024), 
+                      threads=4, LoadPlugin("C:\Program Files\Muse SVP\plugins64\mvtools2.dll")...}
+avisynthBufferAhead : 4
+PSPath              : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\GNU\ffdshow64_raw
+PSParentPath        : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\GNU
+PSChildName         : ffdshow64_raw
+PSDrive             : HKCU
+PSProvider          : Microsoft.PowerShell.Core\Registry
+
+
+
+
+tray process running=True ramMB=15
+after exit running=False
