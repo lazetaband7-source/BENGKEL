@@ -11,10 +11,10 @@ file C:\Program Files\Muse SVP\plugins64\mvtools2.dll 4147200
 subsystem major=2 minor=352
 benchmark exit=0
 selftest exit=0
-benchmark.txt: motion=12975 rendering=69415 quick=4325 preset=1 threads=4
+benchmark.txt: motion=1405 rendering=1027 quick=468 preset=8 threads=4
 
 generated.avs:
-# Muse SVP generated script - CPU gpu=0, preset 1, target 60, slider -10
+# Muse SVP generated script - CPU gpu=0, preset 8, target 60, slider -10
 SetMemoryMax(1024)
 threads=4
 LoadPlugin("C:\Program Files\Muse SVP\plugins64\mvtools2.dll")
@@ -30,7 +30,7 @@ registry ffdshow64_raw:
 
 
 isAvisynth          : 1
-avisynthScript      : {# Muse SVP generated script - CPU gpu=0, preset 1, target 60, slider -10, SetMemoryMax(1024), 
+avisynthScript      : {# Muse SVP generated script - CPU gpu=0, preset 8, target 60, slider -10, SetMemoryMax(1024), 
                       threads=4, LoadPlugin("C:\Program Files\Muse SVP\plugins64\mvtools2.dll")...}
 avisynthBufferAhead : 4
 PSPath              : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\GNU\ffdshow64_raw
