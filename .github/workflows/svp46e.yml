@@ -1,0 +1,125 @@
+name: svp46-ui4
+on:
+  push:
+    paths: ['.github/workflows/svp46e.yml']
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install all SVP components
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Continue'
+          New-Item -ItemType Directory -Force results/svp46e | Out-Null
+          $log='results/svp46e/log.txt'
+          "OS $([Environment]::OSVersion) CPU $env:PROCESSOR_IDENTIFIER cores=$env:NUMBER_OF_PROCESSORS" | Tee-Object $log
+          curl.exe -L -o svp.exe https://www.svp-team.com/files/svp4-pro.4.6.296-1.exe
+          Get-FileHash svp.exe -Algorithm MD5 | Out-String | Tee-Object $log -Append
+          "=== search components ===" | Tee-Object $log -Append
+          $search=& .\svp.exe search 2>&1 | Out-String
+          $search | Tee-Object $log -Append
+          $comps=[regex]::Matches($search,'(?m)^([a-z][a-z0-9_.-]*\.[a-z0-9_.-]+)\b') | ForEach-Object {$_.Groups[1].Value} | Sort-Object -Unique
+          "COMPONENTS $($comps -join ',')" | Tee-Object $log -Append
+          $comps=@('core.flow32','core.flow64','core.flow64vs','core.vlc64','deps.avsf','deps.ffdshow32','deps.ffdshow64','opt.lavf','opt.madvr','opt.mpcvr')
+          $args=@('--accept-licenses','--default-answer','--confirm-command','install')+$comps
+          "INSTALL ARGS $($args -join ' ')" | Tee-Object $log -Append
+          $p=Start-Process .\svp.exe -ArgumentList $args -Wait -PassThru
+          "installer exit=$($p.ExitCode)" | Tee-Object $log -Append
+          Start-Sleep 10
+          Get-ChildItem 'C:\Program Files (x86)\SVP 4' -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {"$($_.FullName) $($_.Length)"} | Tee-Object $log -Append
+          Get-Content 'C:\Program Files (x86)\SVP 4\components.xml' -Raw -ErrorAction SilentlyContinue | Tee-Object $log -Append
+      - name: UI Benchmark exit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Continue'
+          $log='results/svp46e/log.txt'
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
+          function Shot($n){$b=[System.Windows.Forms.SystemInformation]::VirtualScreen;$bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height;$g=[System.Drawing.Graphics]::FromImage($bmp);$g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size);$bmp.Save("results/svp46e/$n.png");"shot $n $($b.Width)x$($b.Height)"|Tee-Object $log -Append}
+          function DumpUI($label){
+            "=== UIA $label ==="|Tee-Object $log -Append
+            $root=[System.Windows.Automation.AutomationElement]::RootElement
+            $all=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+            foreach($e in $all){try{$c=$e.Current;if($c.Name -or $c.ClassName){"$($c.ControlType.ProgrammaticName) name=[$($c.Name)] class=[$($c.ClassName)] rect=$($c.BoundingRectangle) enabled=$($c.IsEnabled) off=$($c.IsOffscreen)"|Tee-Object $log -Append}}catch{}}
+          }
+          function ClickName($pattern){
+            $root=[System.Windows.Automation.AutomationElement]::RootElement
+            $all=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+            foreach($e in $all){try{if($e.Current.Name -match $pattern -and -not $e.Current.IsOffscreen){
+              "CLICK [$($e.Current.Name)] $($e.Current.ControlType.ProgrammaticName) rect=$($e.Current.BoundingRectangle)"|Tee-Object $log -Append
+              $pat=$null
+              if($e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$pat)){$pat.Invoke();return $true}
+              $r=$e.Current.BoundingRectangle;$x=[int]($r.X+$r.Width/2);$y=[int]($r.Y+$r.Height/2)
+              [System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point($x,$y)
+              Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,System.IntPtr e);' -Name M -Namespace W
+              [W.M]::mouse_event(2,0,0,0,[System.IntPtr]::Zero);[W.M]::mouse_event(4,0,0,0,[System.IntPtr]::Zero);return $true
+            }}catch{}}
+            "CLICK NOT FOUND $pattern"|Tee-Object $log -Append;return $false
+          }
+          $mgr='C:\Program Files (x86)\SVP 4\SVPManager.exe'
+          $proc=Start-Process $mgr -PassThru
+          Start-Sleep 20
+          Get-Process SVPManager -ErrorAction SilentlyContinue | Format-List Id,MainWindowTitle,MainWindowHandle,WorkingSet64 | Out-String | Tee-Object $log -Append
+          Shot '01-start'; DumpUI 'start'
+          ClickName 'I want to evaluate' | Out-Null; Start-Sleep 3; Shot '01b-evaluate'; DumpUI 'evaluate'; ClickName 'Activate now' | Out-Null
+          Start-Sleep 8; Shot '02-after-activation'; DumpUI 'after-activation'
+          [System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(456,447)
+          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,System.IntPtr e);' -Name MB -Namespace WB
+          [WB.MB]::mouse_event(2,0,0,0,[System.IntPtr]::Zero);[WB.MB]::mouse_event(4,0,0,0,[System.IntPtr]::Zero)
+          "BENCHMARK START CLICKED"|Tee-Object $log -Append
+          foreach($i in 1..6){Start-Sleep 15;Shot "02e-bench-$i";DumpUI "bench-$i";Get-Process SVPManager -ErrorAction SilentlyContinue | Format-List Id,MainWindowTitle,WorkingSet64,CPU | Out-String | Tee-Object $log -Append}
+          Get-Process | Where-Object {$_.ProcessName -match 'SVP|ffdshow|mpc|mad'} | Format-List Id,ProcessName,MainWindowTitle,WorkingSet64,CPU,Path | Out-String | Tee-Object $log -Append
+          Start-Process taskmgr; Start-Sleep 5; Shot '02b-taskmgr'; DumpUI 'taskmgr'
+          ClickName 'SVPManager' | Out-Null; Start-Sleep 2; Shot '02c-taskmgr-svp'
+          Get-Process taskmgr -ErrorAction SilentlyContinue | Stop-Process -Force
+          # hidden tray overflow
+          ClickName 'Show hidden icons|hidden' | Out-Null; Start-Sleep 3; Shot '02d-hidden-tray'; DumpUI 'hidden-tray'
+          # tray / control panel attempts
+          ClickName 'SVP|Control Panel|Benchmark|Assess|Utilities' | Out-Null
+          Start-Sleep 5; Shot '03-panel-attempt'; DumpUI 'panel-attempt'
+          $bench=ClickName 'Benchmark|Assess'
+          if(-not $bench){
+            # right-click tray area bottom-right then dump menu
+            Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,System.IntPtr e);' -Name M2 -Namespace W2
+            $b=[System.Windows.Forms.SystemInformation]::VirtualScreen
+            foreach($x in @(($b.Width-180),($b.Width-220),($b.Width-140))){
+              [System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point($x,($b.Height-20))
+              [W2.M2]::mouse_event(8,0,0,0,[System.IntPtr]::Zero);[W2.M2]::mouse_event(16,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep 2; Shot "04-tray-$x"; DumpUI "tray-$x"
+              if(ClickName 'Benchmark|Assess|Control Panel|Utilities|Main menu'){break}
+              [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+            }
+            Start-Sleep 5; Shot '05-menu'; DumpUI 'menu'
+            ClickName 'Benchmark|Assess' | Out-Null
+          }
+          Start-Sleep 15; Shot '06-benchmark'; DumpUI 'benchmark'
+          ClickName 'Open SVP Control Panel' | Out-Null; Start-Sleep 8; Shot '06b-control-panel'; DumpUI 'control-panel'
+          Start-Sleep 30; Shot '07-benchmark-run'; DumpUI 'benchmark-run'
+          Get-ChildItem "$env:APPDATA\SVP4" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {"CFG $($_.FullName) $($_.Length)"; if($_.Extension -in '.cfg','.log','.txt'){Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue}} | Tee-Object $log -Append
+          # exit via UIA/menu/close
+          ClickName 'Show Hidden Icons' | Out-Null; Start-Sleep 3; Shot '07b-hidden-before-exit'; DumpUI 'hidden-before-exit'
+          $root=[System.Windows.Automation.AutomationElement]::RootElement;$all=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition);$tx=766;$ty=683;foreach($e in $all){try{if($e.Current.Name -match 'SVP 4 Manager' -and $e.Current.ControlType.ProgrammaticName -match 'Button'){$r=$e.Current.BoundingRectangle;$tx=[int]($r.X+$r.Width/2);$ty=[int]($r.Y+$r.Height/2);"TRAY ICON $tx,$ty [$($e.Current.Name)]"|Tee-Object $log -Append}}catch{}}
+          [System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point($tx,$ty)
+          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,System.IntPtr e);' -Name ME -Namespace WE
+          [WE.ME]::mouse_event(8,0,0,0,[System.IntPtr]::Zero);[WE.ME]::mouse_event(16,0,0,0,[System.IntPtr]::Zero)
+          Start-Sleep 3; Shot '07c-tray-menu'; DumpUI 'tray-menu'
+          $exited=$false
+          if(ClickName '^Exit$|Quit|Close SVP'){Start-Sleep 5}
+          $p2=Get-Process SVPManager -ErrorAction SilentlyContinue
+          if($p2 -and $p2.MainWindowHandle -ne 0){$closed=$p2.CloseMainWindow(); "CloseMainWindow=$closed"|Tee-Object $log -Append; Start-Sleep 5}
+          $p3=Get-Process SVPManager -ErrorAction SilentlyContinue
+          "AFTER EXIT process exists=$([bool]$p3) title=$($p3.MainWindowTitle)"|Tee-Object $log -Append
+          Shot '08-after-exit'; DumpUI 'after-exit'
+          if($p3){Stop-Process -Id $p3.Id -Force; "force killed after exit test"|Tee-Object $log -Append}
+          Get-ChildItem "$env:APPDATA\SVP4" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {"FINAL $($_.FullName) $($_.Length)"; if($_.Extension -in '.cfg','.log','.txt'){Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue}} | Tee-Object $log -Append
+      - name: Commit results
+        shell: pwsh
+        run: |
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add results/svp46e
+          git commit -m "svp46 ui benchmark results" || echo nochange
+          git push
